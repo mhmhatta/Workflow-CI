@@ -1,0 +1,16 @@
+name: credit-card-fraud-workflow-ci
+
+conda_env: conda.yaml
+
+entry_points:
+  preprocess:
+    parameters:
+      raw_path: {type: str, default: "data_raw/creditcard.csv"}
+      output_dir: {type: str, default: "namadataset_preprocessing"}
+    command: "python preprocess.py --raw-path {raw_path} --output-dir {output_dir}"
+
+  train:
+    parameters:
+      processed_dir: {type: str, default: "namadataset_preprocessing"}
+      max_iter: {type: int, default: 1000}
+    command: "python modelling.py --processed-dir {processed_dir} --max-iter {max_iter}"

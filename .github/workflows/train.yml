@@ -1,0 +1,90 @@
+name: Train MLflow Project and Build Docker Image
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  train-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: MLProject
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download raw dataset from Kaggle when processed data is missing
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          if [ ! -f namadataset_preprocessing/train.csv ] || [ ! -f namadataset_preprocessing/test.csv ]; then
+            if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
+              echo "Missing processed data and Kaggle secrets are not configured."
+              exit 1
+            fi
+            pip install kaggle
+            mkdir -p ~/.kaggle data_raw
+            printf '{"username":"%s","key":"%s"}' "$KAGGLE_USERNAME" "$KAGGLE_KEY" > ~/.kaggle/kaggle.json
+            chmod 600 ~/.kaggle/kaggle.json
+            kaggle datasets download -d mlg-ulb/creditcardfraud -p data_raw --unzip
+          fi
+
+      - name: Preprocess dataset when processed data is missing
+        run: |
+          if [ ! -f namadataset_preprocessing/train.csv ] || [ ! -f namadataset_preprocessing/test.csv ]; then
+            mlflow run . -e preprocess --env-manager=local
+          fi
+
+      - name: Train model with MLflow Project
+        run: mlflow run . -e train --env-manager=local
+
+      - name: Upload model artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: credit-card-fraud-model-artifacts
+          path: |
+            MLProject/artifacts/
+            MLProject/run_metadata.json
+            MLProject/mlflow.db
+
+      - name: Read model URI
+        id: model
+        shell: python
+        run: |
+          import os
+          import json
+          from pathlib import Path
+
+          metadata = json.loads(Path("run_metadata.json").read_text())
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"model_uri={metadata['model_uri']}\n")
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build Docker image with MLflow
+        run: |
+          mlflow models build-docker \
+            -m "${{ steps.model.outputs.model_uri }}" \
+            -n "${{ secrets.DOCKERHUB_USERNAME }}/credit-card-fraud-workflow-ci:latest" \
+            --enable-mlserver
+
+      - name: Push Docker image to Docker Hub
+        run: docker push "${{ secrets.DOCKERHUB_USERNAME }}/credit-card-fraud-workflow-ci:latest"

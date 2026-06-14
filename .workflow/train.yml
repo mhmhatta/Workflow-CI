@@ -1,0 +1,5 @@
+name: Train MLflow Project and Build Docker Image
+
+source: ../.github/workflows/train.yml
+
+note: This folder is included to match the Dicoding Kriteria 3 structure. The executable GitHub Actions workflow is stored in .github/workflows/train.yml.

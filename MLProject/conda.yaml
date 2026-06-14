@@ -1,0 +1,8 @@
+name: credit-card-fraud-workflow-ci
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - -r requirements.txt
