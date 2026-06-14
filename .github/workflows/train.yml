@@ -84,6 +84,7 @@ jobs:
           mlflow models build-docker \
             -m "${{ steps.model.outputs.model_uri }}" \
             -n "${{ secrets.DOCKERHUB_USERNAME }}/credit-card-fraud-workflow-ci:latest" \
+            --env-manager local \
             --enable-mlserver
 
       - name: Push Docker image to Docker Hub

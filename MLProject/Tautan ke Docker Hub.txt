@@ -5,4 +5,4 @@ Image tag used by CI:
 mhmhatta/credit-card-fraud-workflow-ci:latest
 
 Build command used in GitHub Actions:
-mlflow models build-docker -m runs:/<run_id>/model -n mhmhatta/credit-card-fraud-workflow-ci:latest --enable-mlserver
+mlflow models build-docker -m runs:/<run_id>/model -n mhmhatta/credit-card-fraud-workflow-ci:latest --env-manager local --enable-mlserver
